@@ -129,6 +129,7 @@ jobs:
       run: |
         printf 'bt all\nquit 1\n' > btall.batch
         lldb --batch -o "run" --source-on-crash btall.batch -- python3 -X dev -u -m pytest src/tests/testGIL.py
+        lldb --batch -o "run" --source-on-crash btall.batch -- python3 -X dev -u .github/run-python-wrapper-tests.py
 
     - name: Test Python Packages
       if: "startsWith(matrix.os , 'windows')"
@@ -136,6 +137,7 @@ jobs:
       shell: bash
       run: |
         python3 -X dev -u -m pytest src/tests/testGIL.py
+        python3 -X dev -u ../.github/run-python-wrapper-tests.py
 
     - name: Test rapidgzip Installation From Tarball
       working-directory: python/rapidgzip
