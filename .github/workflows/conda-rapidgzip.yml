@@ -18,6 +18,8 @@ jobs:
         # The only real difference to indexed_bzip2 is the NASM build requirement, so that might be the problem?
         # Disabling ISA-L does not help. It might be an issue with zlib then?
         os: [ubuntu-24.04]
+        # Keep this in sync with conda_build_config.yaml. One matrix job builds each variant in parallel.
+        python-version: ['3.9', '3.10', '3.11', '3.12', '3.13', '3.14']
 
     env:
       MACOSX_DEPLOYMENT_TARGET: "13.0"
@@ -27,6 +29,10 @@ jobs:
       with:
         persist-credentials: false
         submodules: recursive
+
+    - name: Enable problem matchers
+      run: |
+        echo "::add-matcher::.github/problem-matchers/${{ runner.os == 'Windows' && 'msvc' || 'gcc' }}.json"
 
     - name: Check source version against tag
       shell: bash
@@ -72,7 +78,7 @@ jobs:
       shell: bash -l {0}
       working-directory: python/rapidgzip/conda
       run: |
-        conda-build .
+        conda-build --python ${{ matrix.python-version }} .
 
     - name: Publish Conda Packages
       if: ${{ startsWith(github.ref, 'refs/tags/rapidgzip-v') }}
@@ -82,4 +88,4 @@ jobs:
         ANACONDA_TOKEN: ${{ secrets.ANACONDA_TOKEN }}
       run: |
         conda config --set anaconda_upload yes
-        conda-build --token "$ANACONDA_TOKEN" .
+        conda-build --token "$ANACONDA_TOKEN" --python ${{ matrix.python-version }} .

@@ -90,6 +90,21 @@ jobs:
           manylinux-image: manylinux_2_28
           archs: auto32
           abi3: true
+        - os: ubuntu-26.04
+          manylinux-image: manylinux_2_28
+          archs: ppc64le
+          abi3: true
+          qemu: true
+        - os: ubuntu-26.04
+          manylinux-image: manylinux_2_28
+          archs: s390x
+          abi3: true
+          qemu: true
+        - os: ubuntu-26.04
+          manylinux-image: manylinux_2_31
+          archs: armv7l
+          abi3: true
+          qemu: true
     env:
       # By default, both build (https://pypi.org/project/build/)
       # and cibuildwheel (https://pypi.org/project/cibuildwheel/) seem to try to compile for macOS 10.9
@@ -123,6 +138,16 @@ jobs:
         persist-credentials: false
         submodules: recursive
 
+    - uses: docker/setup-qemu-action@v4
+      if: matrix.qemu == true
+      with:
+        platforms: all
+
+    - name: Enable problem matchers
+      run: |
+        echo "::add-matcher::.github/problem-matchers/${{ runner.os == 'Windows' && 'msvc' || 'gcc' }}.json"
+        echo "::add-matcher::.github/problem-matchers/wheel-contents.json"
+
     - name: Set up Python
       uses: actions/setup-python@v7
       with:
@@ -151,14 +176,26 @@ jobs:
         # https://cibuildwheel.readthedocs.io/en/stable/options/
         CIBW_ARCHS: ${{ matrix.archs }}
         CIBW_MANYLINUX_X86_64_IMAGE: ${{ matrix.manylinux-image }}
-        CIBW_BEFORE_ALL_LINUX: "uname -a; apk add nasm"
+        CIBW_MANYLINUX_I686_IMAGE: ${{ matrix.manylinux-image }}
+        CIBW_MANYLINUX_PPC64LE_IMAGE: ${{ matrix.manylinux-image }}
+        CIBW_MANYLINUX_S390X_IMAGE: ${{ matrix.manylinux-image }}
+        CIBW_MANYLINUX_ARMV7L_IMAGE: ${{ matrix.manylinux-image }}
+        CIBW_BEFORE_ALL_LINUX: 'uname -a; if [ "$(uname -m)" = x86_64 ]; then apk add nasm; fi'
         CIBW_BUILD_VERBOSITY: 1
         CIBW_BUILD: ${{ matrix.abi3 && 'cp314-*musllinux*' || '*musllinux*' }}
         # Skip cp14t on Windows because it has problems:
         # https://github.com/pypa/cibuildwheel/issues/2676
         CIBW_SKIP: "*cp3??t-win*"
-        CIBW_ENABLE: ${{ matrix.abi3 && '' || 'pypy' }}
+        CIBW_ENABLE: ${{ !matrix.abi3 && !matrix.qemu && 'pypy' || '' }}
         CIBW_ENVIRONMENT: ${{ matrix.abi3 && 'RAPIDGZIP_ABI3=enable' || '' }}
+        CIBW_TEST_COMMAND: >-
+          python -c "import gzip, io, rapidgzip;
+          data = bytes(range(256)) * 512;
+          reader = rapidgzip.RapidgzipFile(io.BytesIO(gzip.compress(data)));
+          assert reader.read() == data;
+          reader.seek(65536);
+          assert reader.read(16) == data[65536:65552];
+          print('rapidgzip test passed', rapidgzip.__version__)"
       run: python -m cibuildwheel --output-dir dist python/rapidgzip
 
     - name: Build CPython Wheels
@@ -166,17 +203,30 @@ jobs:
         # https://cibuildwheel.readthedocs.io/en/stable/options/
         CIBW_ARCHS: ${{ matrix.archs }}
         CIBW_MANYLINUX_X86_64_IMAGE: ${{ matrix.manylinux-image }}
-        CIBW_BEFORE_ALL_LINUX: "uname -a; yum install -y nasm"
+        CIBW_MANYLINUX_I686_IMAGE: ${{ matrix.manylinux-image }}
+        CIBW_MANYLINUX_PPC64LE_IMAGE: ${{ matrix.manylinux-image }}
+        CIBW_MANYLINUX_S390X_IMAGE: ${{ matrix.manylinux-image }}
+        CIBW_MANYLINUX_ARMV7L_IMAGE: ${{ matrix.manylinux-image }}
+        CIBW_BEFORE_ALL_LINUX: 'uname -a; if [ "$(uname -m)" = x86_64 ]; then yum install -y nasm; fi'
         CIBW_BEFORE_ALL_MACOS: |
           brew install nasm;
           export PATH="$PATH:/usr/local/bin"
         CIBW_BUILD_VERBOSITY: 1
         CIBW_BUILD: ${{ matrix.abi3 && 'cp314-*' || '*' }}
+        # Skip musllinux here; the dedicated musllinux step builds those with apk instead of yum.
         # Skip cp14t on Windows because it has problems:
         # https://github.com/pypa/cibuildwheel/issues/2676
         CIBW_SKIP: "*musllinux* *cp3??t-win*"
-        CIBW_ENABLE: ${{ matrix.abi3 && '' || 'pypy' }}
+        CIBW_ENABLE: ${{ !matrix.abi3 && !matrix.qemu && 'pypy' || '' }}
         CIBW_ENVIRONMENT: ${{ matrix.abi3 && 'RAPIDGZIP_ABI3=enable' || '' }}
+        CIBW_TEST_COMMAND: >-
+          python -c "import gzip, io, rapidgzip;
+          data = bytes(range(256)) * 512;
+          reader = rapidgzip.RapidgzipFile(io.BytesIO(gzip.compress(data)));
+          assert reader.read() == data;
+          reader.seek(65536);
+          assert reader.read(16) == data[65536:65552];
+          print('rapidgzip test passed', rapidgzip.__version__)"
       run: python -m cibuildwheel --output-dir dist python/rapidgzip
 
     - name: Check Distributions
@@ -197,12 +247,14 @@ jobs:
       shell: bash
       run: abi3audit --strict dist/*.whl
 
+    # auto32 and QEMU cross-architecture wheels run inside cibuildwheel via CIBW_TEST_COMMAND;
+    # the host interpreter cannot install them, so this host-side sanity check is limited to native wheels.
     - name: Install Wheel
-      if: ${{ matrix.archs != 'auto32' }}
+      if: ${{ matrix.archs != 'auto32' && matrix.qemu != true }}
       run: python3 -m pip install --no-index --find-links dist rapidgzip
 
     - name: Test Wheel ISA-L support
-      if: ${{ matrix.archs != 'auto32' && !startsWith(matrix.os, 'macos') }}
+      if: ${{ matrix.archs != 'auto32' && matrix.qemu != true && !startsWith(matrix.os, 'macos') }}
       shell: bash
       run: "rapidgzip --oss-attributions | grep -i ISA-L"
 
@@ -216,6 +268,8 @@ jobs:
     needs: [Tarball, Wheels]
     if: startsWith(github.ref, 'refs/tags/')
     runs-on: ubuntu-latest
+    # Configure this environment under the PyPI project's trusted publishers:
+    #   owner: mxmlnkn, repository: rapidgzip, workflow: wheels-rapidgzip.yml, environment: pypi
     environment:
       name: pypi
       url: https://pypi.org/p/rapidgzip

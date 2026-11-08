@@ -36,17 +36,13 @@ jobs:
         - macos-26
         - macos-26-intel
         - ubuntu-latest
-        - ubuntu-latest-arm
+        - ubuntu-24.04-arm
         - windows-latest
         exclude:
         - os: ubuntu-latest
           python-version: '3.9'
-        - os: ubuntu-latest-arm
-          python-version: '3.9'
         include:
         - os: ubuntu-24.04
-          python-version: '3.9'
-        - os: ubuntu-24.04-arm
           python-version: '3.9'
 
     steps:
@@ -54,6 +50,10 @@ jobs:
       with:
         persist-credentials: false
         submodules: recursive
+
+    - name: Enable problem matchers
+      run: |
+        echo "::add-matcher::.github/problem-matchers/${{ runner.os == 'Windows' && 'msvc' || 'gcc' }}.json"
 
     - name: Check that generated Cython files are not tracked
       shell: bash
@@ -73,8 +73,8 @@ jobs:
     - name: Install Dependencies
       if: "startsWith(matrix.os, 'ubuntu')"
       run: |
-        sudo apt update
-        sudo apt-get -y install bzip2 pbzip2 lbzip2 g++ zlib1g-dev nasm lldb
+        aptPackages="bzip2 pbzip2 lbzip2 g++ zlib1g-dev nasm lldb";
+        sudo apt-get -y install $aptPackages || { sudo apt-get update && sudo apt-get -y install $aptPackages; }
 
     - name: Install System Dependencies
       if: "startsWith(matrix.os , 'macos')"
@@ -86,22 +86,11 @@ jobs:
         echo "PIP_BREAK_SYSTEM_PACKAGES=1" >> "${GITHUB_ENV}"
 
     - name: Install Python Modules
+      shell: bash
       run: |
         python3 -m pip install --upgrade pip
-        python3 -m pip install --upgrade-strategy eager --upgrade cython twine numpy pytest
-
-    - name: Install Python Modules (Windows)
-      if: "startsWith(matrix.os, 'windows')"
-      run: |
-        # https://github.com/pypa/build/issues/253#issuecomment-793906474
-        # https://bugs.python.org/issue43749
-        # Only seems to be an issue with versions older than 3.9 because they did not backport the fix.
-        python3 -m pip install --upgrade build[virtualenv]
-
-    - name: Install Python Modules (Non-Windows)
-      if: "! startsWith(matrix.os, 'windows')"
-      run: |
-        python3 -m pip install --upgrade build
+        python3 -m pip install --upgrade-strategy eager --upgrade \
+          --group python/rapidgzip/pyproject.toml:test
 
     - name: Test rapidgzip Installation From Tarball
       working-directory: python/rapidgzip
@@ -138,11 +127,3 @@ jobs:
       run: |
         python3 -X dev -u -m pytest src/tests/testGIL.py
         python3 -X dev -u ../.github/run-python-wrapper-tests.py
-
-    - name: Test rapidgzip Installation From Tarball
-      working-directory: python/rapidgzip
-      shell: bash
-      run: |
-        python3 -m build
-        twine check dist/*
-        python3 -m pip install dist/*.tar.gz

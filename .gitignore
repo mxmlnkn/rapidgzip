@@ -174,3 +174,5 @@ latex.out/
 *.idx
 *.ilg
 *.ind
+
+python/**/*.asm

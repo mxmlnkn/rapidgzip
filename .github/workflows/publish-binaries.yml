@@ -12,6 +12,7 @@ jobs:
       fail-fast: false
       matrix:
         include:
+          # Compile on oldest supported Ubuntu for best glibc compatibility.
           - os: ubuntu-24.04
             artifact_suffix: 'linux-x86_64.tar.gz'
           - os: ubuntu-24.04-arm
@@ -28,11 +29,16 @@ jobs:
         persist-credentials: false
         submodules: recursive
 
+    - name: Enable problem matchers
+      run: |
+        echo "::add-matcher::.github/problem-matchers/${{ runner.os == 'Windows' && 'msvc' || 'gcc' }}.json"
+        echo "::add-matcher::.github/problem-matchers/cmake.json"
+
     - name: Install System Dependencies
       if: startsWith( matrix.os, 'ubuntu' )
       run: |
-        sudo apt update
-        sudo apt-get -y install clang-20 g++ ninja-build gzip tabix pigz gztool libarchive-dev zlib1g-dev isal nasm
+        aptPackages="clang-20 g++ ninja-build gzip tabix pigz gztool libarchive-dev zlib1g-dev isal nasm";
+        sudo apt-get -y install $aptPackages || { sudo apt-get update && sudo apt-get -y install $aptPackages; }
 
     - name: Install System Dependencies
       if: startsWith( matrix.os, 'macos' )
@@ -42,7 +48,8 @@ jobs:
     - name: Install System Dependencies
       if: startsWith( matrix.os, 'windows' )
       run: |
-        choco install ninja nasm
+        choco install -y --no-progress ninja nasm
+        Add-Content -Path $env:GITHUB_PATH -Value "C:\Program Files\NASM"
 
     - name: Configure CMake
       shell: bash
@@ -95,12 +102,22 @@ jobs:
       env:
         ARTIFACT_SUFFIX: ${{ matrix.artifact_suffix }}
       run: |
-        RAPIDGZIP=$( find build/src/tools -maxdepth 1 -type f -name 'rapidgzip*' )
-        VERSION=$( "$RAPIDGZIP" --version | sed -nE 's|.*version ([0-9.]*).*|\1|p' )
+        RAPIDGZIP=$( find build/src/tools -maxdepth 1 -type f -name 'rapidgzip*' ! -name '*.pdb' | head -1 )
+        VERSION=$( "$RAPIDGZIP" --version | sed -nE 's|.*version ([0-9]+(\.[0-9]+)*).*|\1|p' )
+        if [[ "${GITHUB_REF_TYPE}" == "tag" ]]; then
+            TAG_VERSION="${GITHUB_REF_NAME#rapidgzip-v}"
+            if [[ "$VERSION" != "$TAG_VERSION" ]]; then
+                echo "rapidgzip reports version '$VERSION' but the tag is '$TAG_VERSION'" >&2
+                exit 1
+            fi
+        fi
         ARTIFACT_SUFFIX=$VERSION-$ARTIFACT_SUFFIX
         mv "$RAPIDGZIP" .
-        if [[ "$ARTIFACT_SUFFIX" =~ *.zip ]]; then
-            zip "rapidgzip-$ARTIFACT_SUFFIX" rapidgzip*
+        if [[ "$ARTIFACT_SUFFIX" == *.zip ]]; then
+            # Git Bash on the Windows runners has no zip executable. Exclude debug symbols and
+            # previously created archives from the binary glob.
+            python -c 'import glob, sys, zipfile; files = [p for p in glob.glob("rapidgzip*") if not p.endswith((".pdb", ".zip", ".tar.gz"))]; z = zipfile.ZipFile(sys.argv[1], "w", zipfile.ZIP_DEFLATED); [z.write(p) for p in files]; z.close()' \
+                "rapidgzip-$ARTIFACT_SUFFIX"
         else
             tar -czf "rapidgzip-$ARTIFACT_SUFFIX" rapidgzip
         fi
