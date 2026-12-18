@@ -10,6 +10,7 @@ jobs:
   Tests:
     runs-on: ${{ matrix.os }}
     strategy:
+      fail-fast: false
       matrix:
         # https://devguide.python.org/versions/
         # Oldest and newest versions should be enough. Python versions are supported 5 years from release date.
