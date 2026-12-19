@@ -67,16 +67,15 @@ jobs:
       matrix:
         os:
         - macos-26
-        - macos-26-intel
         - ubuntu-24.04-arm
         - ubuntu-24.04
         - windows-latest
         archs: [auto64]
         manylinux-image: [manylinux_2_28]
         abi3: [false, true]
-        # One runner per architecture is enough because MACOSX_DEPLOYMENT_TARGET pins the wheel tag. Building
-        # on a newer macOS runner therefore does not raise the minimum supported macOS version, and using two
-        # runners per architecture would only produce competing wheels with identical file names.
+        # MACOSX_DEPLOYMENT_TARGET pins the wheel tag, so building on newer macOS runners does not raise
+        # the minimum supported macOS version. macos-26 is arm64 and cross-compiles x86_64 wheels using
+        # Xcode; cibuildwheel tests the x86_64 wheels through Rosetta 2.
         #
         # manylinux1 is not supported anymore because it won't compile C++17 code
         # manylinux2010 runs into this problem https://github.com/pypa/cibuildwheel/issues/1001
@@ -204,7 +203,7 @@ jobs:
     - name: Build CPython Wheels
       env:
         # https://cibuildwheel.readthedocs.io/en/stable/options/
-        CIBW_ARCHS: ${{ matrix.archs }}
+        CIBW_ARCHS: ${{ startsWith(matrix.os, 'macos') && 'arm64 x86_64' || matrix.archs }}
         CIBW_MANYLINUX_X86_64_IMAGE: ${{ matrix.manylinux-image }}
         CIBW_MANYLINUX_I686_IMAGE: ${{ matrix.manylinux-image }}
         CIBW_MANYLINUX_PPC64LE_IMAGE: ${{ matrix.manylinux-image }}

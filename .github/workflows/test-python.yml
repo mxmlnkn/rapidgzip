@@ -32,7 +32,6 @@ jobs:
         # Use ubuntu-latest so that the tests use the newest compiler.
         os:
         - macos-26
-        - macos-26-intel
         - ubuntu-latest
         - ubuntu-24.04-arm
         - windows-latest
