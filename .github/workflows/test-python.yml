@@ -31,8 +31,6 @@ jobs:
         #             towards the end when testing with parallelization=8. Could be a problem with compiling for ARM.
         # Use ubuntu-latest so that the tests use the newest compiler.
         os:
-        - macos-15
-        - macos-15-intel
         - macos-26
         - macos-26-intel
         - ubuntu-latest
