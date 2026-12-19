@@ -20,7 +20,7 @@ jobs:
         # Disabling ISA-L does not help. It might be an issue with zlib then?
         os: [ubuntu-24.04]
         # Keep this in sync with conda_build_config.yaml. One matrix job builds each variant in parallel.
-        python-version: ['3.9', '3.10', '3.11', '3.12', '3.13', '3.14']
+        python-version: ['3.11', '3.12', '3.13', '3.14']
 
     env:
       MACOSX_DEPLOYMENT_TARGET: "13.0"

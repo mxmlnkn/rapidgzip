@@ -26,11 +26,10 @@ jobs:
         # 3.14 was released 2025-10-07 and end-of-life will be 2030-10
         # 3.15 was released 2026-10-09 and end-of-life will be 2031-10
         # https://raw.githubusercontent.com/actions/python-versions/main/versions-manifest.json
-        python-version: ['3.9', '3.13', '3.14', '3.15']
+        python-version: ['3.11', '3.14', '3.15']
         # 2024-04-27: macos-latest, which points to macos-14-arm64, does not work anymore because of error 134 close
         #             towards the end when testing with parallelization=8. Could be a problem with compiling for ARM.
-        # setup-python on Ubuntu 26.04 does not have Python 3.9. Keep 3.9 on 24.04 and use ubuntu-latest for the
-        # newer versions so that the tests use the newest compiler. Python 3.10 may need the same pin if it is added.
+        # Use ubuntu-latest so that the tests use the newest compiler.
         os:
         - macos-15
         - macos-15-intel
@@ -39,12 +38,6 @@ jobs:
         - ubuntu-latest
         - ubuntu-24.04-arm
         - windows-latest
-        exclude:
-        - os: ubuntu-latest
-          python-version: '3.9'
-        include:
-        - os: ubuntu-24.04
-          python-version: '3.9'
 
     steps:
     - uses: actions/checkout@v7

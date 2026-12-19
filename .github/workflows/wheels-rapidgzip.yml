@@ -182,11 +182,14 @@ jobs:
         CIBW_MANYLINUX_ARMV7L_IMAGE: ${{ matrix.manylinux-image }}
         CIBW_BEFORE_ALL_LINUX: 'uname -a; if [ "$(uname -m)" = x86_64 ]; then apk add nasm; fi'
         CIBW_BUILD_VERBOSITY: 1
-        CIBW_BUILD: ${{ matrix.abi3 && 'cp314-*musllinux*' || '*musllinux*' }}
+        # The cp314 abi3 wheel covers CPython 3.14+ GIL builds. Build per-version wheels for
+        # CPython 3.11-3.13, free-threaded builds, and PyPy. abi3t is not used yet because Cython
+        # does not provide released support for it.
+        CIBW_BUILD: ${{ matrix.abi3 && 'cp314-*musllinux*' || 'cp311-*musllinux* cp312-*musllinux* cp313-*musllinux* cp3??t-*musllinux*' }}
         # Skip cp14t on Windows because it has problems:
         # https://github.com/pypa/cibuildwheel/issues/2676
         CIBW_SKIP: "*cp3??t-win*"
-        CIBW_ENABLE: ${{ !matrix.abi3 && !matrix.qemu && 'pypy' || '' }}
+        CIBW_ENABLE: ''
         CIBW_ENVIRONMENT: ${{ matrix.abi3 && 'RAPIDGZIP_ABI3=enable' || '' }}
         CIBW_TEST_COMMAND: >-
           python -c "import gzip, io, rapidgzip;
@@ -212,7 +215,10 @@ jobs:
           brew install nasm;
           export PATH="$PATH:/usr/local/bin"
         CIBW_BUILD_VERBOSITY: 1
-        CIBW_BUILD: ${{ matrix.abi3 && 'cp314-*' || '*' }}
+        # The cp314 abi3 wheel covers CPython 3.14+ GIL builds. Build per-version wheels for
+        # CPython 3.11-3.13, free-threaded builds, and PyPy. abi3t is not used yet because Cython
+        # does not provide released support for it.
+        CIBW_BUILD: ${{ matrix.abi3 && 'cp314-*' || 'cp311-* cp312-* cp313-* cp3??t-* pp3*' }}
         # Skip musllinux here; the dedicated musllinux step builds those with apk instead of yum.
         # Skip cp14t on Windows because it has problems:
         # https://github.com/pypa/cibuildwheel/issues/2676
@@ -248,13 +254,14 @@ jobs:
       run: abi3audit --strict dist/*.whl
 
     # auto32 and QEMU cross-architecture wheels run inside cibuildwheel via CIBW_TEST_COMMAND;
-    # the host interpreter cannot install them, so this host-side sanity check is limited to native wheels.
+    # the host interpreter cannot install them. Non-abi3 wheels target Python 3.11-3.13 while the
+    # host interpreter is 3.15.
     - name: Install Wheel
-      if: ${{ matrix.archs != 'auto32' && matrix.qemu != true }}
+      if: ${{ matrix.abi3 && matrix.archs != 'auto32' && matrix.qemu != true }}
       run: python3 -m pip install --no-index --find-links dist rapidgzip
 
     - name: Test Wheel ISA-L support
-      if: ${{ matrix.archs != 'auto32' && matrix.qemu != true && !startsWith(matrix.os, 'macos') }}
+      if: ${{ matrix.abi3 && matrix.archs != 'auto32' && matrix.qemu != true && !startsWith(matrix.os, 'macos') }}
       shell: bash
       run: "rapidgzip --oss-attributions | grep -i ISA-L"
 
