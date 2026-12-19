@@ -154,7 +154,8 @@ jobs:
         # The tag format should follow: https://github.com/mxmlnkn/ratarmount/releases/tag/v1.0.0
         # but with leading # removed (because the normal git tag tool would remove those as comments)
         git tag -l --format='%(contents)' ${{ github.ref_name }} |
-          sed -E 's|^(rapidgzip?)|#\1|; s|^([A-Z][A-Za-z]*)|## \1|' > release.md
+          sed -E 's|^(rapidgzip?)|#\1|; s|^([A-Z][A-Za-z]*)|## \1|' |
+          python3 .github/workflows/link-shas.py > release.md
         cat .github/workflows/release-template.md >> release.md
 
     - name: Strip tag prefix from release title
