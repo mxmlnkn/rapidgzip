@@ -78,6 +78,8 @@ jobs:
         # Xcode; cibuildwheel tests the x86_64 wheels through Rosetta 2.
         #
         # manylinux1 is not supported anymore because it won't compile C++17 code
+        # manylinux_2_28 ships a C++23-capable GCC and supports i686.
+        # manylinux_2_31 for armv7l ships GCC 9, which lacks C++20 and C++23 support; manylinux_2_35 ships GCC 11 and C++23 wheels install GCC 12.
         # manylinux2010 runs into this problem https://github.com/pypa/cibuildwheel/issues/1001
         # MacOS and Windows ignore the manylinux-image version because they are not Linux.
         include:
@@ -100,7 +102,7 @@ jobs:
           abi3: true
           qemu: true
         - os: ubuntu-26.04
-          manylinux-image: manylinux_2_31
+          manylinux-image: manylinux_2_35
           archs: armv7l
           abi3: true
           qemu: true
@@ -179,7 +181,8 @@ jobs:
         CIBW_MANYLINUX_PPC64LE_IMAGE: ${{ matrix.manylinux-image }}
         CIBW_MANYLINUX_S390X_IMAGE: ${{ matrix.manylinux-image }}
         CIBW_MANYLINUX_ARMV7L_IMAGE: ${{ matrix.manylinux-image }}
-        CIBW_BEFORE_ALL_LINUX: 'uname -a; if [ "$(uname -m)" = x86_64 ]; then apk add nasm; fi'
+        CIBW_BEFORE_ALL_LINUX: >-
+          ${{ matrix.archs == 'armv7l' && 'if command -v apt-get >/dev/null; then DEBIAN_FRONTEND=noninteractive apt-get update && DEBIAN_FRONTEND=noninteractive apt-get install -y g++-12 && mkdir -p /opt/clang/bin && ln -sf /usr/bin/gcc-12 /opt/clang/bin/gcc && ln -sf /usr/bin/g++-12 /opt/clang/bin/g++; fi' || 'uname -a; if [ "$(uname -m)" = x86_64 ]; then apk add nasm; fi' }}
         CIBW_BUILD_VERBOSITY: 1
         # The cp314 abi3 wheel covers CPython 3.14+ GIL builds. Build per-version wheels for
         # CPython 3.11-3.13, free-threaded builds, and PyPy. abi3t is not used yet because Cython
@@ -209,7 +212,8 @@ jobs:
         CIBW_MANYLINUX_PPC64LE_IMAGE: ${{ matrix.manylinux-image }}
         CIBW_MANYLINUX_S390X_IMAGE: ${{ matrix.manylinux-image }}
         CIBW_MANYLINUX_ARMV7L_IMAGE: ${{ matrix.manylinux-image }}
-        CIBW_BEFORE_ALL_LINUX: 'uname -a; if [ "$(uname -m)" = x86_64 ]; then yum install -y nasm; fi'
+        CIBW_BEFORE_ALL_LINUX: >-
+          ${{ matrix.archs == 'armv7l' && 'if command -v apt-get >/dev/null; then DEBIAN_FRONTEND=noninteractive apt-get update && DEBIAN_FRONTEND=noninteractive apt-get install -y g++-12 && mkdir -p /opt/clang/bin && ln -sf /usr/bin/gcc-12 /opt/clang/bin/gcc && ln -sf /usr/bin/g++-12 /opt/clang/bin/g++; fi' || 'uname -a; if [ "$(uname -m)" = x86_64 ]; then yum install -y nasm; fi' }}
         CIBW_BEFORE_ALL_MACOS: |
           brew install nasm;
           export PATH="$PATH:/usr/local/bin"
