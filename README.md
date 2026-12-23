@@ -16,7 +16,7 @@
 [![Discord](https://img.shields.io/discord/783411320354766878?label=discord)](https://discord.gg/Wra6t6akh2)
 [![Telegram](https://img.shields.io/badge/Chat-Telegram-%2330A3E6)](https://t.me/joinchat/FUdXxkXIv6c4Ib8bgaSxNg)
 
-![](https://raw.githubusercontent.com/mxmlnkn/librapidarchive/master/results/asciinema/rapidgzip-comparison.gif)
+![](https://raw.githubusercontent.com/mxmlnkn/librapidarchive/HEAD/results/asciinema/rapidgzip-comparison.gif)
 
 
 </div>
@@ -102,28 +102,28 @@ Furthermore, decompression can be parallelized more evenly and more effectively 
 The violin plots show 20 repeated measurements as a single "blob".
 Thin blobs signal very reproducible timings, while thick blobs signal a large variance.
 
+The comparison plots show pragzip/rapidgzip 0.5.0, 0.8.1, 0.9.0, and 0.17.0.
+Older versions are shaded and use dotted or dashed lines. The non-indexed 0.17.0 results were measured with 4 MiB chunks.
+
 
 ## Scaling Benchmarks on 2xAMD EPYC CPU 7702 (2x64 cores)
 
 ### Decompression of Silesia Corpus
 
-![](https://raw.githubusercontent.com/mxmlnkn/librapidarchive/master/results/benchmarks/rapidgzip-0.9.0-scaling-benchmarks-2023-08-30/plots/result-parallel-decompression-silesia-dev-null-bandwidths-number-of-threads.png)
+[![](https://raw.githubusercontent.com/mxmlnkn/librapidarchive/HEAD/results/benchmarks/rapidgzip-v0.17.0-2026-12/plots/rapidgzip-version-comparison-silesia.png)](https://raw.githubusercontent.com/mxmlnkn/librapidarchive/HEAD/results/benchmarks/rapidgzip-v0.17.0-2026-12/plots/rapidgzip-version-comparison-silesia.pdf)
 
 This benchmark uses the [Silesia corpus](https://sun.aei.polsl.pl//~sdeor/index.php?page=silesia) compressed as a .tar.gz file to show the decompression performance.
 However, the compressed dataset is only ~69 MB, which is not sufficiently large to show parallelization over 128 cores.
 That's why the TAR file is repeated as often as there are number of cores in the benchmark times 2 and then compressed into a single large gzip file, which is ~18 GB compressed and 54 GB uncompressed for 128 cores.
 
-Rapidgzip achieves up to 24 GB/s with an index and 12 GB/s without.
+Rapidgzip 0.17.0 achieves up to 21 GB/s with an index and 20 GB/s without.
 
 Pugz is not shown as a comparison because it is not able to decompress the Silesia dataset because it contains binary data, which it cannot handle.
 
 
-<details>
-<summary>More Benchmarks</summary>
-
 ### Decompression of Gzip-Compressed Base64 Data
 
-![](https://raw.githubusercontent.com/mxmlnkn/librapidarchive/master/results/benchmarks/rapidgzip-0.9.0-scaling-benchmarks-2023-08-30/plots/result-parallel-decompression-base64-dev-null-bandwidths-number-of-threads.png)
+[![](https://raw.githubusercontent.com/mxmlnkn/librapidarchive/HEAD/results/benchmarks/rapidgzip-v0.17.0-2026-12/plots/rapidgzip-version-comparison-base64.png)](https://raw.githubusercontent.com/mxmlnkn/librapidarchive/HEAD/results/benchmarks/rapidgzip-v0.17.0-2026-12/plots/rapidgzip-version-comparison-base64.pdf)
 
 This benchmark uses random data, that has been base64 encoded and then gzip-compressed.
 This is the next best case for rapidgzip after the trivial case of purely random data, which cannot be compressed and therefore can be decompressed with a simple memory copy.
@@ -133,17 +133,14 @@ Without LZ77 back-references, parallel decompression can be done more independen
 
 ### Decompression of Gzip-Compressed FASTQ Data
 
-![](https://raw.githubusercontent.com/mxmlnkn/librapidarchive/master/results/benchmarks/rapidgzip-0.9.0-scaling-benchmarks-2023-08-30/plots/result-parallel-decompression-fastq-dev-null-bandwidths-number-of-threads.png)
+[![](https://raw.githubusercontent.com/mxmlnkn/librapidarchive/HEAD/results/benchmarks/rapidgzip-v0.17.0-2026-12/plots/rapidgzip-version-comparison-fastq.png)](https://raw.githubusercontent.com/mxmlnkn/librapidarchive/HEAD/results/benchmarks/rapidgzip-v0.17.0-2026-12/plots/rapidgzip-version-comparison-fastq.pdf)
 
 This benchmarks uses gzip-compressed [FASTQ data](http://ftp.sra.ebi.ac.uk/vol1/fastq/SRR224/085/SRR22403185/SRR22403185_2.fastq.gz).
 That's why the TAR file is repeated as often as there are number of cores in the benchmark to hold the decompression times roughly constant in order to make the benchmark over this large a range feasible.
 This is almost the worst case for rapidgzip because it contains many LZ77 back-references over very long ranges.
 This means that a fallback to ISA-L is not possible and it means that the costly two-staged decoding has to be done for almost all the data.
-This is also the reason why it fails to scale above 64 cores, i.e, to the second CPU socket.
-The first and second decompression stages are completely independently submitted to a thread pool, which on this NUMA architecture means, that data needs to be costly transferred from one processor socket to the other if the second step for a chunk is not done on the same processor as the first.
-This should be fixable by making the ThreadPool NUMA-aware.
-
-These three scaling plots were created with rapidgzip 0.9.0, while the ones in the [paper](https://github.com/mxmlnkn/librapidarchive/blob/master/results/paper/Knespel%2C%20Brunst%20-%202023%20-%20Rapidgzip%20-%20Parallel%20Decompression%20and%20Seeking%20in%20Gzip%20Files%20Using%20Cache%20Prefetching.pdf) were created with 0.5.0.
+Rapidgzip 0.17.0 substantially improved this path: with an index it reaches 24 GB/s at 128 cores, and without an index 16 GB/s.
+Older versions plateaued above 64 cores, i.e., on the second CPU socket, because both decompression stages were independently submitted to a thread pool, which required transferring data between the processor sockets when the second stage was not executed on the same socket as the first.
 
 
 ## Scaling Benchmarks on Ryzen 3900X
@@ -186,42 +183,43 @@ These benchmarks on my local workstation with a Ryzen 3900X that only has 12 cor
 
 ## Benchmarks for Different Compressors
 
-![](https://raw.githubusercontent.com/mxmlnkn/librapidarchive/master/results/benchmarks/rapidgzip-comparison-benchmarks-2023-09-05T20-45-10/rapidgzip-compressor-comparison.png)
+[![](https://raw.githubusercontent.com/mxmlnkn/librapidarchive/HEAD/results/benchmarks/rapidgzip-v0.17.0-2026-12/plots/rapidgzip-version-comparison-compression-levels.png)](https://raw.githubusercontent.com/mxmlnkn/librapidarchive/HEAD/results/benchmarks/rapidgzip-v0.17.0-2026-12/plots/rapidgzip-version-comparison-compression-levels.pdf)
 
 This benchmark compresses the enlarged Silesia TAR with different gzip implementations, each with different compression levels.
 Rapidgzip is then used to decompress the resulting files with 128 cores.
+The paired bars compare pragzip 0.5.0 and rapidgzip 0.17.0, and the violin overlays show the distribution of the 20 repeated measurements.
 
 Rapidgzip can parallelize decompression for almost all tested cases.
 The only exception is files compressed with `igzip -0`, because these files contain only a single several gigabytes large deflate block.
 This is the only known tool to produce such a pathological deflate block.
 
-The decompression bandwidth for the other compressors, varies quite a lot.
+The decompression bandwidth for the other compressors varies quite a lot.
 The fastest decompression is reached with 22 GB/s for bgzip-compressed files because the bgzip format is directly supported, which enables rapidgzip to avoid the two-stage decompression method and also enables rapidgzip to offload all of the work to ISA-L.
 Files compressed with `bgzip -l 0` decompress slightly slower with "only" 18 GB/s, because it creates a fully non-compressed gzip stream and therefore is more I/O bound than the other bgzip-generated files.
 
-Decompression of pigz-generated files is the slowest with 6 GB/s as opposed to 10-14 GB/s for gzip and igzip.
+Decompression of pigz-generated files is the slowest with 11-13 GB/s as opposed to 19-22 GB/s for gzip, bgzip, and igzip.
 It is not clear why that is.
 It might be because `pigz` generates small deflate blocks and adds flush markers.
 
-The values in this chart are higher than in table 3 in the [paper](#citation) because the measurements were done with rapidgzip 0.10.1 instead of version 0.5.0.
+The old pragzip 0.5.0 results in this chart correspond to the lower values in table 3 of the [paper](#citation).
 
 
 ## Benchmarks for Different Decompressors
 
-![](https://raw.githubusercontent.com/mxmlnkn/librapidarchive/master/results/benchmarks/rapidgzip-comparison-benchmarks-2023-09-05T20-45-10/rapidgzip-compression-format-comparison.png)
+[![](https://raw.githubusercontent.com/mxmlnkn/librapidarchive/HEAD/results/benchmarks/rapidgzip-v0.17.0-2026-12/plots/rapidgzip-version-comparison-compression-formats.png)](https://raw.githubusercontent.com/mxmlnkn/librapidarchive/HEAD/results/benchmarks/rapidgzip-v0.17.0-2026-12/plots/rapidgzip-version-comparison-compression-formats.pdf)
 
 These benchmarks use different compressors and different decompressors to show multiple things:
 
  - Single-core decompression of rapidgzip is close to `igzip` and roughly twice as fast as `bgzip`, which uses zlib.
- - Decompression bandwidth with ISA-L can somewhat compete with zstd and is only 25% slower.
  - Both `bgzip` and `pzstd` can only parallelize decompression of files compressed with `bgzip` / `pzstd`.
    This especially means that files compressed with the standard `zstd` tool cannot be decompressed in parallel and tops out at ~800 MB/s.
  - Even for bgzip-compressed files, rapidgzip is always faster than `bgzip` for decompression, thanks to ISA-L and better multi-threading.
- - Rapidgzip scales higher than pzstd for decompression with many cores, and can be more than twice as fast when an index exists: 24.3 GB/s vs. 9.5 GB/s.
+ - Rapidgzip scales higher than pzstd for decompression with many cores, and can be more than twice as fast when an index exists: 21.2 GB/s vs. 9.1 GB/s.
 
-The values in this chart are higher than in table 4 in the [paper](#citation) because the measurements were done with rapidgzip 0.10.1 instead of [version 0.5.0](https://raw.githubusercontent.com/mxmlnkn/librapidarchive/master/results/benchmarks/rapidgzip-comparison-benchmarks-2023-09-05T20-45-10/rapidgzip-0.5.0-compression-format-comparison.png).
+The old pragzip 0.5.0 results in this chart correspond to the lower values in table 4 of the [paper](#citation).
 
-</details>
+[See here for all 2026 benchmark plots and descriptions.](https://github.com/mxmlnkn/librapidarchive/blob/HEAD/results/benchmarks/rapidgzip-v0.17.0-2026-12/README.md)
+You can also browse the [PNG/PDF plots directory](https://github.com/mxmlnkn/librapidarchive/tree/HEAD/results/benchmarks/rapidgzip-v0.17.0-2026-12/plots).
 
 
 # Usage
@@ -435,14 +433,14 @@ The license is also permissive enough for most use cases.
 
 Rapidgzip can be added to an existing CMake project using [`FetchContent`](https://cmake.org/cmake/help/latest/module/FetchContent.html), or directly via [`add_subdirectory`](https://cmake.org/cmake/help/latest/command/add_subdirectory.html)
 
-An example CMake build using `FetchContent` can be found [here](https://github.com/mxmlnkn/librapidarchive/blob/master/src/examples/cmake-fetch-content/CMakeLists.txt).
+An example CMake build using `FetchContent` can be found [here](https://github.com/mxmlnkn/librapidarchive/blob/HEAD/src/examples/cmake-fetch-content/CMakeLists.txt).
 
 
 # Citation
 
 A paper describing the implementation details and showing the scaling behavior with up to 128 cores has been submitted to and [accepted](https://www.hpdc.org/2023/program/technical-sessions/) in [ACM HPDC'23](https://www.hpdc.org/2023/), The 32nd International Symposium on High-Performance Parallel and Distributed Computing.
 The paper can also be accessed [on ACM DL](https://doi.org/10.1145/3588195.3592992) or [Arxiv](https://arxiv.org/abs/2308.08955).
-The accompanying presentation can be found [here](https://github.com/mxmlnkn/librapidarchive/blob/master/results/Presentation-2023-06-22.pdf).
+The accompanying presentation can be found [here](https://github.com/mxmlnkn/librapidarchive/blob/HEAD/results/Presentation-2023-06-22.pdf).
 
 If you use this software for your scientific publication, please cite it as:
 
@@ -483,7 +481,7 @@ Furthermore, the additional ID could be interpreted to stand for Index and Decom
 
 # Internal Architecture
 
-The main part of the [internal architecture](https://github.com/mxmlnkn/librapidarchive/tree/master/python/indexed_bzip2#internal-architecture) used for parallelizing is the same as used for [indexed_bzip2](https://github.com/mxmlnkn/librapidarchive).
+The main part of the [internal architecture](https://github.com/mxmlnkn/librapidarchive/tree/HEAD/python/indexed_bzip2#internal-architecture) used for parallelizing is the same as used for [indexed_bzip2](https://github.com/mxmlnkn/librapidarchive).
 
 
 # Tracing the Decoder
@@ -532,9 +530,9 @@ scorep-info config-summary
 
 ### Results for a version from 2023-02-04
 
-![](https://raw.githubusercontent.com/mxmlnkn/librapidarchive/master/results/Screenshot_2023-01-28_17-16-49.png)
+![](https://raw.githubusercontent.com/mxmlnkn/librapidarchive/HEAD/results/Screenshot_2023-01-28_17-16-49.png)
 
 ### Comparison without and with rpmalloc preloaded
 
-![](https://raw.githubusercontent.com/mxmlnkn/librapidarchive/master/results/benchmarks/malloc/Summary_Timeline_scorep-pragzip-2023-02-04-without-rpmalloc.png)
-![](https://raw.githubusercontent.com/mxmlnkn/librapidarchive/master/results/benchmarks/malloc/Summary_Timeline_scorep-pragzip-2023-02-04-with-rpmalloc.png)
+![](https://raw.githubusercontent.com/mxmlnkn/librapidarchive/HEAD/results/benchmarks/malloc/Summary_Timeline_scorep-pragzip-2023-02-04-without-rpmalloc.png)
+![](https://raw.githubusercontent.com/mxmlnkn/librapidarchive/HEAD/results/benchmarks/malloc/Summary_Timeline_scorep-pragzip-2023-02-04-with-rpmalloc.png)
